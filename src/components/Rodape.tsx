@@ -82,7 +82,7 @@ export function Rodape() {
           <div className="flex flex-col items-center md:items-start">
             <span className="text-xs font-bold uppercase tracking-wider mb-2 opacity-80">Compra e retirada</span>
             <div className="flex gap-3 text-sm font-bold">
-              PIX • WhatsApp • Retirada
+              WhatsApp • Entrega • Retirada
             </div>
           </div>
 

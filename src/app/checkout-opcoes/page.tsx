@@ -23,6 +23,7 @@ export default function CheckoutOpcoesPage() {
   const [estado, setEstado] = useState("");
   const [consultandoCep, setConsultandoCep] = useState(false);
   const [finalizando, setFinalizando] = useState<"PIX" | "WHATSAPP" | null>(null);
+  const pixHabilitado = process.env.NEXT_PUBLIC_PIX_ENABLED === "true";
 
   useEffect(() => {
     const dadosSalvos = sessionStorage.getItem("pegada_kids_cliente");
@@ -214,8 +215,11 @@ export default function CheckoutOpcoesPage() {
         return;
       }
 
-      const numeroLoja = "5518996753816";
-      let textoPedido = `Olá, Pegada Kids! 🧸 Gostaria de finalizar o pedido #${data.pedidoId} (Cliente: ${clienteLogado.nome}):\n\n`;
+      const numeroLoja = (
+        process.env.NEXT_PUBLIC_STORE_WHATSAPP || "5518996753816"
+      ).replace(/\D/g, "");
+      let textoPedido = `Olá, Pegada Kids! 🧸 Gostaria de confirmar o pedido #${data.pedidoId}.\n`;
+      textoPedido += `Cliente: ${clienteLogado.nome}\n\n`;
       carrinho.forEach((item) => {
         textoPedido += `🛒 ${item.quantidade}x ${item.nome} (Tam. ${item.tamanho || "Único"}) - R$ ${(item.preco * item.quantidade).toFixed(2).replace('.', ',')}\n`;
       });
@@ -227,7 +231,7 @@ export default function CheckoutOpcoesPage() {
       } else {
         textoPedido += `📦 Retirada na loja.\n`;
       }
-      textoPedido += `Prefiro combinar outra forma de pagamento (Cartão/Retirada)!`;
+      textoPedido += `\nGostaria de confirmar a disponibilidade e combinar a forma de pagamento.`;
 
       whatsappWindow.location.href = `https://wa.me/${numeroLoja}?text=${encodeURIComponent(textoPedido)}`;
       limparCarrinho();
@@ -250,8 +254,10 @@ export default function CheckoutOpcoesPage() {
       <Cabecalho />
       <div className="flex-1 flex items-center justify-center p-4 py-12">
         <div className="bg-white max-w-2xl w-full rounded-3xl shadow-lg p-8 border border-gray-100">
-          <h1 className="text-2xl font-black text-center text-[#E85D75] mb-2">Como prefere pagar?</h1>
-          <p className="text-gray-500 text-center mb-8 text-sm">Escolha a melhor opção para finalizar sua compra na Pegada Kids</p>
+          <h1 className="text-2xl font-black text-center text-[#E85D75] mb-2">Finalize seu pedido</h1>
+          <p className="text-gray-500 text-center mb-8 text-sm">
+            Envie sua sacola para a Pegada Kids e combine pagamento, disponibilidade e recebimento diretamente com a nossa equipe.
+          </p>
 
           <section className="mb-8" aria-labelledby="forma-entrega">
             <h2 id="forma-entrega" className="font-black text-gray-800 mb-3">Como deseja receber?</h2>
@@ -301,20 +307,23 @@ export default function CheckoutOpcoesPage() {
           </section>
 
           <div className="space-y-4">
-            <button onClick={pagarComPix} disabled={tipoEntrega === "ENTREGA" || finalizando !== null} className="w-full border-2 border-gray-100 hover:border-[#BA68C8] p-5 rounded-2xl flex items-center gap-4 transition-all text-left bg-gray-50 hover:bg-purple-50 group disabled:opacity-50 disabled:cursor-not-allowed">
-              <span className="text-4xl bg-white p-3 rounded-xl shadow-sm group-hover:scale-105 transition-transform">⚡</span>
-              <div className="flex-1">
-                <h3 className="font-bold text-gray-800 text-lg">{finalizando === "PIX" ? "Gerando PIX..." : "PIX Automático"}</h3>
-                <p className="text-xs text-gray-500">{tipoEntrega === "ENTREGA" ? "Disponível para retirada na loja." : "Aprovação imediata. O código copia e cola aparece direto na tela."}</p>
-              </div>
-            </button>
+            {pixHabilitado && (
+              <button onClick={pagarComPix} disabled={tipoEntrega === "ENTREGA" || finalizando !== null} className="w-full border-2 border-gray-100 hover:border-[#BA68C8] p-5 rounded-2xl flex items-center gap-4 transition-all text-left bg-gray-50 hover:bg-purple-50 group disabled:opacity-50 disabled:cursor-not-allowed">
+                <span className="text-4xl bg-white p-3 rounded-xl shadow-sm group-hover:scale-105 transition-transform">⚡</span>
+                <div className="flex-1">
+                  <h3 className="font-bold text-gray-800 text-lg">{finalizando === "PIX" ? "Gerando PIX..." : "PIX Automático"}</h3>
+                  <p className="text-xs text-gray-500">{tipoEntrega === "ENTREGA" ? "Disponível para retirada na loja." : "Aprovação imediata. O código copia e cola aparece direto na tela."}</p>
+                </div>
+              </button>
+            )}
 
-            <button onClick={pagarComWhatsApp} disabled={finalizando !== null} className="w-full border-2 border-gray-100 hover:border-[#25D366] p-5 rounded-2xl flex items-center gap-4 transition-all text-left bg-gray-50 hover:bg-green-50 group disabled:cursor-wait disabled:opacity-50">
+            <button onClick={pagarComWhatsApp} disabled={finalizando !== null} className="w-full border-2 border-[#25D366] hover:border-[#1ebe5d] p-5 rounded-2xl flex items-center gap-4 transition-all text-left bg-green-50 hover:bg-green-100 group disabled:cursor-wait disabled:opacity-50 shadow-sm">
               <span className="text-4xl bg-white p-3 rounded-xl shadow-sm group-hover:scale-105 transition-transform">💬</span>
               <div className="flex-1">
-                <h3 className="font-bold text-gray-800 text-lg">{finalizando === "WHATSAPP" ? "Preparando pedido..." : "Combinar via WhatsApp"}</h3>
-                <p className="text-xs text-gray-500">Para pagar em Cartão de Crédito/Débito na entrega ou combinar retirada física.</p>
+                <h3 className="font-black text-gray-800 text-lg">{finalizando === "WHATSAPP" ? "Preparando pedido..." : "Enviar pedido pelo WhatsApp"}</h3>
+                <p className="text-sm text-gray-600">A loja receberá os produtos, tamanhos, quantidades, total e forma de recebimento.</p>
               </div>
+              <span className="text-[#25D366] text-2xl font-black" aria-hidden="true">→</span>
             </button>
           </div>
 

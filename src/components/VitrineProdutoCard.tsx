@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { CarrinhoContext } from "../contexts/CarrinhoContext";
 import { API_URL } from "../lib/api";
 import type { Produto } from "../lib/types";
+import { tamanhosDisponiveisDoProduto } from "../lib/tamanhos";
 import { ImagemProduto } from "./ImagemProduto";
 
 export function VitrineProdutoCard({
@@ -18,6 +19,7 @@ export function VitrineProdutoCard({
   const accent = cor === "rosa" ? "text-[#E85D75]" : "text-[#BA68C8]";
   const button = cor === "rosa" ? "bg-[#E85D75]" : "bg-[#BA68C8]";
   const semEstoque = produto.quantidadeEstoque <= 0;
+  const tamanhosDisponiveis = tamanhosDisponiveisDoProduto(produto);
 
   return (
     <article className="group text-center">
@@ -53,6 +55,21 @@ export function VitrineProdutoCard({
           {produto.nome}
         </h3>
       </Link>
+      {!semEstoque && tamanhosDisponiveis.length > 0 && (
+        <div className="mt-2 flex min-h-7 flex-wrap items-center justify-center gap-1" aria-label="Tamanhos disponíveis">
+          <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-gray-400">
+            Tamanhos
+          </span>
+          {tamanhosDisponiveis.map((tamanho) => (
+            <span
+              key={tamanho}
+              className="inline-flex min-w-7 items-center justify-center rounded-md bg-purple-50 px-2 py-1 text-[11px] font-black text-[#8E44A3]"
+            >
+              {tamanho}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="mt-2 flex flex-col items-center">
         <span className={`text-2xl font-black ${accent}`}>
           R$ {Number(produto.preco).toFixed(2).replace(".", ",")}

@@ -171,7 +171,11 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
         <article className="overflow-hidden rounded-[2rem] border border-purple-100 bg-white shadow-[0_24px_70px_-35px_rgba(88,28,135,0.45)]">
           <div className="grid lg:grid-cols-[1.08fr_0.92fr]">
             <section className="bg-gradient-to-br from-rose-50 via-white to-violet-50 p-4 sm:p-7 md:p-10" aria-label="Fotos do produto">
-              <div className="flex flex-col-reverse gap-3 sm:grid sm:grid-cols-[76px_minmax(0,1fr)] sm:gap-4">
+              <div className={`flex flex-col-reverse gap-3 ${
+                imagensProduto.length > 1
+                  ? "sm:grid sm:grid-cols-[76px_minmax(0,1fr)] sm:gap-4"
+                  : "sm:block"
+              }`}>
                 {imagensProduto.length > 1 && (
                   <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible" aria-label="Escolher foto do produto">
                     {imagensProduto.map((url, indice) => {

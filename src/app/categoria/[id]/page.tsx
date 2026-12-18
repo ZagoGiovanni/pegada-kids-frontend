@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, use, useMemo } from "react";
+import { useState, useEffect, use, useMemo, useRef } from "react";
 import { Cabecalho } from "../../../components/Cabecalho";
 import { Rodape } from "../../../components/Rodape";
 import { ModoChaBanner } from "../../../components/ModoChaBanner";
@@ -14,6 +14,12 @@ import {
   tamanhosDisponiveisDoProduto,
 } from "../../../lib/tamanhos";
 
+const TAMANHOS_PADRAO = ["RN", "P", "M", "G", "1", "2", "3", "4", "6", "8", "10", "12", "14"];
+
+function rotuloDoTamanho(tamanho: string) {
+  return tamanho === "RN" ? "RN (Recém-nascido)" : tamanho;
+}
+
 export default function CategoriaPage({ params }: { params: Promise<{ id: string }> }) {
   const desempacotado = use(params);
   const categoriaId = desempacotado.id;
@@ -21,6 +27,8 @@ export default function CategoriaPage({ params }: { params: Promise<{ id: string
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [tamanhoSelecionado, setTamanhoSelecionado] = useState("TODOS");
+  const [filtroTamanhoAberto, setFiltroTamanhoAberto] = useState(false);
+  const filtroTamanhoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     apiFetch('/produtos')
@@ -35,6 +43,28 @@ export default function CategoriaPage({ params }: { params: Promise<{ id: string
       })
       .catch(() => setCarregando(false));
   }, [categoriaId]);
+
+  useEffect(() => {
+    const fecharAoClicarFora = (event: MouseEvent) => {
+      if (!filtroTamanhoRef.current?.contains(event.target as Node)) {
+        setFiltroTamanhoAberto(false);
+      }
+    };
+
+    const fecharComEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFiltroTamanhoAberto(false);
+      }
+    };
+
+    document.addEventListener("mousedown", fecharAoClicarFora);
+    document.addEventListener("keydown", fecharComEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", fecharAoClicarFora);
+      document.removeEventListener("keydown", fecharComEscape);
+    };
+  }, []);
 
   const tamanhosDisponiveis = useMemo(
     () =>
@@ -59,6 +89,17 @@ export default function CategoriaPage({ params }: { params: Promise<{ id: string
         : produtos.filter((produto) => produtoTemTamanho(produto, tamanhoSelecionado)),
     [produtos, tamanhoSelecionado],
   );
+
+  const tamanhosDoFiltro = useMemo(() => {
+    const tamanhosPadraoNormalizados = new Set(
+      TAMANHOS_PADRAO.map((tamanho) => tamanho.toLocaleUpperCase("pt-BR")),
+    );
+    const tamanhosExtras = tamanhosDisponiveis.filter(
+      (tamanho) => !tamanhosPadraoNormalizados.has(tamanho.toLocaleUpperCase("pt-BR")),
+    );
+
+    return [...TAMANHOS_PADRAO, ...tamanhosExtras];
+  }, [tamanhosDisponiveis]);
 
   const quantidadePorTamanho = (tamanho: string) =>
     produtos.filter((produto) => produtoTemTamanho(produto, tamanho)).length;
@@ -93,50 +134,119 @@ export default function CategoriaPage({ params }: { params: Promise<{ id: string
           </div>
         ) : (
           <>
-            {tamanhosDisponiveis.length > 0 && (
-              <section
-                aria-label="Filtrar produtos por tamanho"
-                className="mx-auto mb-10 max-w-4xl rounded-3xl border border-purple-100 bg-white p-4 shadow-sm md:p-6"
-              >
-                <div className="mb-4 text-center md:text-left">
-                  <h2 className="text-lg font-black text-gray-800">Qual tamanho você procura?</h2>
-                  <p className="text-sm text-gray-500">
-                    Selecione um tamanho para ver apenas as peças disponíveis.
-                  </p>
+            <section
+              aria-label="Filtros do catálogo"
+              className="mb-8 flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-[#BA68C8]">
+                  Filtrar produtos
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Refine a vitrine pelo tamanho disponível.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div ref={filtroTamanhoRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setFiltroTamanhoAberto((aberto) => !aberto)}
+                    aria-expanded={filtroTamanhoAberto}
+                    aria-controls="opcoes-filtro-tamanho"
+                    className="flex min-w-44 items-center justify-between gap-4 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-black text-gray-700 transition hover:border-[#BA68C8] hover:text-[#BA68C8] focus:outline-none focus:ring-2 focus:ring-[#BA68C8]/30"
+                  >
+                    <span>Tamanho</span>
+                    <span className="flex items-center gap-2">
+                      {tamanhoSelecionado !== "TODOS" && (
+                        <span className="rounded-full bg-[#BA68C8]/10 px-2 py-0.5 text-xs text-[#9C4EAA]">
+                          {tamanhoSelecionado}
+                        </span>
+                      )}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        className={`h-4 w-4 transition-transform ${filtroTamanhoAberto ? "rotate-180" : ""}`}
+                      >
+                        <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                  </button>
+
+                  {filtroTamanhoAberto && (
+                    <div
+                      id="opcoes-filtro-tamanho"
+                      role="radiogroup"
+                      aria-label="Escolha um tamanho"
+                      className="absolute right-0 z-30 mt-2 max-h-96 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-2xl"
+                    >
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={tamanhoSelecionado === "TODOS"}
+                        onClick={() => {
+                          setTamanhoSelecionado("TODOS");
+                          setFiltroTamanhoAberto(false);
+                        }}
+                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-gray-700 transition hover:bg-purple-50"
+                      >
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          tamanhoSelecionado === "TODOS" ? "border-[#BA68C8]" : "border-gray-300"
+                        }`}>
+                          {tamanhoSelecionado === "TODOS" && <span className="h-2.5 w-2.5 rounded-full bg-[#BA68C8]" />}
+                        </span>
+                        <span className="flex-1">Todos os tamanhos</span>
+                        <span className="text-xs text-gray-400">{produtos.length}</span>
+                      </button>
+
+                      <div className="my-1 border-t border-gray-100" />
+
+                      {tamanhosDoFiltro.map((tamanho) => {
+                        const quantidade = quantidadePorTamanho(tamanho);
+                        const selecionado = tamanhoSelecionado === tamanho;
+                        const indisponivel = quantidade === 0;
+
+                        return (
+                          <button
+                            key={tamanho}
+                            type="button"
+                            role="radio"
+                            aria-checked={selecionado}
+                            disabled={indisponivel}
+                            onClick={() => {
+                              setTamanhoSelecionado(tamanho);
+                              setFiltroTamanhoAberto(false);
+                            }}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-gray-700 transition enabled:hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                              selecionado ? "border-[#BA68C8]" : "border-gray-300"
+                            }`}>
+                              {selecionado && <span className="h-2.5 w-2.5 rounded-full bg-[#BA68C8]" />}
+                            </span>
+                            <span className="flex-1">{rotuloDoTamanho(tamanho)}</span>
+                            <span className="text-xs text-gray-400">
+                              {indisponivel ? "Indisponível" : quantidade}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                <div className="flex flex-wrap justify-center gap-2 md:justify-start">
+                {tamanhoSelecionado !== "TODOS" && (
                   <button
                     type="button"
                     onClick={() => setTamanhoSelecionado("TODOS")}
-                    aria-pressed={tamanhoSelecionado === "TODOS"}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-black transition ${
-                      tamanhoSelecionado === "TODOS"
-                        ? "bg-[#BA68C8] text-white shadow-md"
-                        : "border border-gray-200 bg-gray-50 text-gray-600 hover:border-[#BA68C8] hover:text-[#BA68C8]"
-                    }`}
+                    className="text-sm font-black text-[#BA68C8] hover:underline"
                   >
-                    Todos <span className="opacity-75">({produtos.length})</span>
+                    Limpar filtros
                   </button>
-
-                  {tamanhosDisponiveis.map((tamanho) => (
-                    <button
-                      key={tamanho}
-                      type="button"
-                      onClick={() => setTamanhoSelecionado(tamanho)}
-                      aria-pressed={tamanhoSelecionado === tamanho}
-                      className={`min-w-14 rounded-xl px-4 py-2.5 text-sm font-black transition ${
-                        tamanhoSelecionado === tamanho
-                          ? "bg-[#BA68C8] text-white shadow-md"
-                          : "border border-gray-200 bg-gray-50 text-gray-600 hover:border-[#BA68C8] hover:text-[#BA68C8]"
-                      }`}
-                    >
-                      {tamanho} <span className="opacity-75">({quantidadePorTamanho(tamanho)})</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
+                )}
+              </div>
+            </section>
 
             <div className="mb-5 flex items-center justify-between border-b border-gray-200 pb-3">
               <p className="text-sm font-bold text-gray-600">
@@ -144,15 +254,6 @@ export default function CategoriaPage({ params }: { params: Promise<{ id: string
                   ? `${produtosVisiveis.length} ${produtosVisiveis.length === 1 ? "produto" : "produtos"}`
                   : `${produtosVisiveis.length} ${produtosVisiveis.length === 1 ? "produto disponível" : "produtos disponíveis"} no tamanho ${tamanhoSelecionado}`}
               </p>
-              {tamanhoSelecionado !== "TODOS" && (
-                <button
-                  type="button"
-                  onClick={() => setTamanhoSelecionado("TODOS")}
-                  className="text-sm font-black text-[#BA68C8] hover:underline"
-                >
-                  Limpar filtro
-                </button>
-              )}
             </div>
 
             <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,260px))] justify-center gap-6">

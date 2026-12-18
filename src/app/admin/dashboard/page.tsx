@@ -16,6 +16,11 @@ type Produto = {
   tamanhos: string | null;
   quantidadeEstoque: number;
   imagemUrl: string | null;
+  imagens?: Array<{
+    id: number;
+    url: string;
+    ordem: number;
+  }>;
   estoquesPorTamanho?: Array<{
     tamanho: string;
     quantidade: number;
@@ -86,8 +91,9 @@ export default function DashboardAdmin() {
   const [categoria, setCategoria] = useState("");
   const [tamanhos, setTamanhos] = useState("");
   const [estoquePorTamanho, setEstoquePorTamanho] = useState<Record<string, string>>({});
-  const [foto, setFoto] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
+  const [fotosNovas, setFotosNovas] = useState<File[]>([]);
+  const [previewsFotosNovas, setPreviewsFotosNovas] = useState<string[]>([]);
+  const [imagensExistentes, setImagensExistentes] = useState<string[]>([]);
   const [editandoId, setEditandoId] = useState<number | null>(null);
 
   const [produtos, setProdutos] = useState<Produto[]>([]);
@@ -130,23 +136,41 @@ export default function DashboardAdmin() {
   }, [atualizarLista]);
 
 
-  const handleSelecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const arquivo = e.target.files[0];
-      if (!arquivo.type.startsWith("image/")) {
-        toast.error("Selecione um arquivo de imagem.");
-        e.target.value = "";
-        return;
-      }
-      if (arquivo.size > 5 * 1024 * 1024) {
-        toast.error("A imagem deve ter no máximo 5 MB.");
-        e.target.value = "";
-        return;
-      }
-      if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
-      setFoto(arquivo);
-      setPreview(URL.createObjectURL(arquivo));
+  const handleSelecionarFotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivos = Array.from(e.target.files || []);
+    if (arquivos.length === 0) return;
+    if (arquivos.some((arquivo) => !arquivo.type.startsWith("image/"))) {
+      toast.error("Selecione apenas arquivos de imagem.");
+      e.target.value = "";
+      return;
     }
+    if (arquivos.some((arquivo) => arquivo.size > 5 * 1024 * 1024)) {
+      toast.error("Cada imagem deve ter no máximo 5 MB.");
+      e.target.value = "";
+      return;
+    }
+    if (imagensExistentes.length + fotosNovas.length + arquivos.length > 5) {
+      toast.error("Você pode cadastrar no máximo 5 fotos por produto.");
+      e.target.value = "";
+      return;
+    }
+
+    setFotosNovas((atuais) => [...atuais, ...arquivos]);
+    setPreviewsFotosNovas((atuais) => [
+      ...atuais,
+      ...arquivos.map((arquivo) => URL.createObjectURL(arquivo)),
+    ]);
+    e.target.value = "";
+  };
+
+  const removerImagemExistente = (url: string) => {
+    setImagensExistentes((atuais) => atuais.filter((imagem) => imagem !== url));
+  };
+
+  const removerFotoNova = (indice: number) => {
+    URL.revokeObjectURL(previewsFotosNovas[indice]);
+    setFotosNovas((atuais) => atuais.filter((_, posicao) => posicao !== indice));
+    setPreviewsFotosNovas((atuais) => atuais.filter((_, posicao) => posicao !== indice));
   };
 
   const handleTamanhosChange = (valor: string) => {
@@ -179,6 +203,10 @@ export default function DashboardAdmin() {
       toast.error("Informe uma quantidade inteira, igual ou maior que zero, para cada tamanho.");
       return;
     }
+    if (imagensExistentes.length + fotosNovas.length === 0) {
+      toast.error("Selecione pelo menos uma foto do produto.");
+      return;
+    }
     const quantidadeTotal = estoques.reduce((total, estoque) => total + estoque.quantidade, 0);
     setSalvando(true);
 
@@ -190,9 +218,8 @@ export default function DashboardAdmin() {
     formData.append("estoquesPorTamanho", JSON.stringify(estoques));
     formData.append("categoria", categoria);
     formData.append("tamanhos", tamanhos);
-    if (foto) {
-      formData.append("foto", foto);
-    }
+    formData.append("imagensMantidas", JSON.stringify(imagensExistentes));
+    fotosNovas.forEach((foto) => formData.append("fotos", foto));
 
     try {
       const url = editandoId 
@@ -234,13 +261,21 @@ export default function DashboardAdmin() {
     setCategoria(produto.categoria || "");
     setTamanhos(produto.tamanhos || "");
     setEstoquePorTamanho(estoquesIniciais(produto));
-    setFoto(null);
-    setPreview(produto.imagemUrl ? `${API_URL}${produto.imagemUrl}` : "");
+    previewsFotosNovas.forEach((url) => URL.revokeObjectURL(url));
+    setFotosNovas([]);
+    setPreviewsFotosNovas([]);
+    setImagensExistentes(
+      produto.imagens?.length
+        ? produto.imagens.map((imagem) => imagem.url)
+        : produto.imagemUrl
+          ? [produto.imagemUrl]
+          : [],
+    );
     document.getElementById("formulario-produto")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const cancelarEdicao = () => {
-    if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
+    previewsFotosNovas.forEach((url) => URL.revokeObjectURL(url));
     setEditandoId(null);
     setNome("");
     setDescricao("");
@@ -248,8 +283,9 @@ export default function DashboardAdmin() {
     setCategoria("");
     setTamanhos("");
     setEstoquePorTamanho({});
-    setFoto(null);
-    setPreview("");
+    setFotosNovas([]);
+    setPreviewsFotosNovas([]);
+    setImagensExistentes([]);
   };
 
   const handleExcluir = async (id: number) => {
@@ -495,18 +531,45 @@ export default function DashboardAdmin() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-bold text-gray-700">Foto do produto</label>
-                  <label className="group flex cursor-pointer flex-col gap-4 rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 p-3 transition hover:border-[#00BFA6] hover:bg-teal-50/40 sm:flex-row sm:items-center">
-                    <input type="file" accept="image/*" className="hidden" onChange={handleSelecionarFoto} />
-                    <span className="flex h-36 w-full flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white sm:w-28">
-                      {preview ? <ImagemProduto src={preview} alt="Prévia da foto selecionada" className="h-full w-full object-cover" sizes="112px" /> : <span className="text-3xl">📸</span>}
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label className="text-sm font-bold text-gray-700">Fotos do produto</label>
+                    <span className="text-xs font-black text-[#008f7d]">
+                      {imagensExistentes.length + fotosNovas.length}/5 fotos
                     </span>
-                    <span className="px-2 pb-2 text-center sm:pb-0 sm:text-left">
-                      <span className="block text-sm font-black text-gray-700">{preview ? "Trocar fotografia" : "Selecionar fotografia"}</span>
-                      <span className="mt-1 block text-xs leading-relaxed text-gray-500">Prefira uma imagem vertical, clara e com a peça inteira visível.</span>
-                      <span className="mt-2 inline-block rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#008f7d] shadow-sm">Escolher arquivo</span>
-                    </span>
-                  </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    {imagensExistentes.map((url, indice) => (
+                      <div key={url} className="relative aspect-[3/4] overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <ImagemProduto src={`${API_URL}${url}`} alt={`Foto ${indice + 1} do produto`} className="h-full w-full object-cover" sizes="140px" />
+                        <span className="absolute bottom-2 left-2 rounded-md bg-black/65 px-2 py-1 text-[10px] font-black text-white">
+                          {indice === 0 ? "CAPA" : indice + 1}
+                        </span>
+                        <button type="button" onClick={() => removerImagemExistente(url)} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-xs font-black text-red-600 shadow" aria-label={`Remover foto ${indice + 1}`}>×</button>
+                      </div>
+                    ))}
+                    {previewsFotosNovas.map((url, indice) => {
+                      const posicao = imagensExistentes.length + indice;
+                      return (
+                        <div key={url} className="relative aspect-[3/4] overflow-hidden rounded-xl border border-teal-200 bg-white">
+                          <ImagemProduto src={url} alt={`Nova foto ${posicao + 1} do produto`} className="h-full w-full object-cover" sizes="140px" />
+                          <span className="absolute bottom-2 left-2 rounded-md bg-[#008f7d] px-2 py-1 text-[10px] font-black text-white">
+                            {posicao === 0 ? "CAPA" : posicao + 1}
+                          </span>
+                          <button type="button" onClick={() => removerFotoNova(indice)} className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/95 text-xs font-black text-red-600 shadow" aria-label={`Remover nova foto ${posicao + 1}`}>×</button>
+                        </div>
+                      );
+                    })}
+                    {imagensExistentes.length + fotosNovas.length < 5 && (
+                      <label className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 px-3 text-center transition hover:border-[#00BFA6] hover:bg-teal-50/40">
+                        <input type="file" accept="image/*" multiple className="hidden" onChange={handleSelecionarFotos} />
+                        <span className="text-3xl">📸</span>
+                        <span className="mt-2 text-xs font-black text-[#008f7d]">Adicionar fotos</span>
+                      </label>
+                    )}
+                  </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-gray-400">
+                    Selecione até 5 imagens. A primeira será a capa. Cada arquivo pode ter até 5 MB.
+                  </p>
                 </div>
 
                 <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row">
@@ -565,12 +628,13 @@ export default function DashboardAdmin() {
                             (estoque) => estoque.quantidade > 0 && estoque.quantidade <= 3,
                           )
                         : produto.quantidadeEstoque > 0 && produto.quantidadeEstoque <= 3;
+                      const imagemCapa = produto.imagens?.[0]?.url || produto.imagemUrl;
                       return (
                         <article key={produto.id} className={`group rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md ${editandoId === produto.id ? "border-[#00BFA6] bg-teal-50/40" : "border-gray-100 bg-white hover:border-gray-200"}`}>
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                             <div className="flex min-w-0 flex-1 gap-4">
                               <div className="flex h-24 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                                {produto.imagemUrl ? <ImagemProduto src={`${API_URL}${produto.imagemUrl}`} alt={produto.nome} className="h-full w-full object-cover" sizes="80px" /> : <span className="text-2xl">📷</span>}
+                                {imagemCapa ? <ImagemProduto src={`${API_URL}${imagemCapa}`} alt={produto.nome} className="h-full w-full object-cover" sizes="80px" /> : <span className="text-2xl">📷</span>}
                               </div>
                               <div className="min-w-0 py-0.5">
                                 <div className="flex flex-wrap items-center gap-2">

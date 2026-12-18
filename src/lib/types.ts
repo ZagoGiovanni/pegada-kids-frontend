@@ -5,6 +5,11 @@ export type Produto = {
   preco: number | string;
   quantidadeEstoque: number;
   imagemUrl: string | null;
+  imagens?: Array<{
+    id: number;
+    url: string;
+    ordem: number;
+  }>;
   categoria?: string | null;
   tamanhos?: string | null;
   estoquesPorTamanho?: Array<{

@@ -19,6 +19,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [tamanhoSelecionado, setTamanhoSelecionado] = useState("");
+  const [imagemSelecionada, setImagemSelecionada] = useState("");
   const [salvando, setSalvando] = useState(false);
   const { adicionarProduto, modoChaAtivo } = useContext(CarrinhoContext);
   
@@ -91,6 +92,14 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   const categoriaVisivel = produto.categoria
     ? produto.categoria.charAt(0).toUpperCase() + produto.categoria.slice(1)
     : "Moda infantil";
+  const imagensProduto = produto.imagens?.length
+    ? produto.imagens.map((imagem) => imagem.url)
+    : produto.imagemUrl
+      ? [produto.imagemUrl]
+      : [];
+  const imagemAtual = imagemSelecionada && imagensProduto.includes(imagemSelecionada)
+    ? imagemSelecionada
+    : imagensProduto[0] || "";
 
   const handleComprar = async () => {
     if (!tamanhoSelecionado && listaTamanhos[0] !== "Único") {
@@ -161,25 +170,51 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
 
         <article className="overflow-hidden rounded-[2rem] border border-purple-100 bg-white shadow-[0_24px_70px_-35px_rgba(88,28,135,0.45)]">
           <div className="grid lg:grid-cols-[1.08fr_0.92fr]">
-            <section className="bg-gradient-to-br from-rose-50 via-white to-violet-50 p-4 sm:p-7 md:p-10" aria-label="Foto do produto">
-              <div className="relative flex aspect-[3/4] max-h-[680px] items-center justify-center overflow-hidden rounded-[1.5rem] border border-white bg-white p-2 shadow-inner sm:p-4">
-                <span className="absolute left-4 top-4 z-10 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-[#9C4EAA] shadow-sm ring-1 ring-purple-100">
-                  {categoriaVisivel}
-                </span>
-                {produto.imagemUrl ? (
-                  <ImagemProduto
-                    src={`${API_URL}${produto.imagemUrl}`}
-                    alt={produto.nome}
-                    sizes="(max-width: 1024px) 100vw, 55vw"
-                    loading="eager"
-                    className="h-full w-full rounded-2xl object-contain"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl bg-gray-50 text-gray-400">
-                    <span className="text-5xl" aria-hidden="true">📷</span>
-                    <span className="text-sm font-bold">Foto não cadastrada</span>
+            <section className="bg-gradient-to-br from-rose-50 via-white to-violet-50 p-4 sm:p-7 md:p-10" aria-label="Fotos do produto">
+              <div className="flex flex-col-reverse gap-3 sm:grid sm:grid-cols-[76px_minmax(0,1fr)] sm:gap-4">
+                {imagensProduto.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible" aria-label="Escolher foto do produto">
+                    {imagensProduto.map((url, indice) => {
+                      const selecionada = url === imagemAtual;
+                      return (
+                        <button
+                          key={url}
+                          type="button"
+                          onClick={() => setImagemSelecionada(url)}
+                          aria-pressed={selecionada}
+                          aria-label={`Ver foto ${indice + 1} de ${produto.nome}`}
+                          className={`h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl border-2 bg-white p-1 transition sm:h-24 sm:w-full ${selecionada ? "border-[#BA68C8] shadow-md ring-2 ring-purple-100" : "border-white hover:border-purple-200"}`}
+                        >
+                          <ImagemProduto src={`${API_URL}${url}`} alt="" className="h-full w-full rounded-lg object-cover" sizes="76px" />
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
+                <div className="relative flex aspect-[3/4] max-h-[680px] items-center justify-center overflow-hidden rounded-[1.5rem] border border-white bg-white p-2 shadow-inner sm:p-4">
+                  <span className="absolute left-4 top-4 z-10 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-[#9C4EAA] shadow-sm ring-1 ring-purple-100">
+                    {categoriaVisivel}
+                  </span>
+                  {imagemAtual ? (
+                    <ImagemProduto
+                      src={`${API_URL}${imagemAtual}`}
+                      alt={`${produto.nome} - foto ${imagensProduto.indexOf(imagemAtual) + 1}`}
+                      sizes="(max-width: 1024px) 100vw, 55vw"
+                      loading="eager"
+                      className="h-full w-full rounded-2xl object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-2xl bg-gray-50 text-gray-400">
+                      <span className="text-5xl" aria-hidden="true">📷</span>
+                      <span className="text-sm font-bold">Foto não cadastrada</span>
+                    </div>
+                  )}
+                  {imagensProduto.length > 1 && (
+                    <span className="absolute bottom-4 right-4 rounded-full bg-slate-900/75 px-3 py-1.5 text-xs font-black text-white">
+                      {imagensProduto.indexOf(imagemAtual) + 1}/{imagensProduto.length}
+                    </span>
+                  )}
+                </div>
               </div>
             </section>
 
